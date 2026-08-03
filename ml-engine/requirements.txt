@@ -9,12 +9,8 @@ pymongo
 # PDF Processing
 pypdf
 
-# AI & ML - Let pip resolve compatible versions
-langchain
-langchain-community
-langchain-google-genai  # For Google Gemini
-sentence-transformers
-chromadb
+# AI & ML
+huggingface-hub>=0.20.0  # HuggingFace Inference API
 
 # Utilities
 python-dotenv
