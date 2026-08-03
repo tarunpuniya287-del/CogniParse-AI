@@ -216,3 +216,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# CogniParse AI Specific
+# Uploaded PDF files
+ml-engine/uploads/
+uploads/
+temp/
+
+# Vector database
+chromadb/
+chroma_data/
