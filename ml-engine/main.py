@@ -71,14 +71,14 @@ if HF_AVAILABLE and HF_API_KEY:
             max_new_tokens=512,
             temperature=0.7
         )
-        print("✅ HuggingFace AI initialized (FLAN-T5-XXL)")
+        print("HuggingFace AI initialized (FLAN-T5-XXL)")
     except Exception as e:
-        print(f"⚠️  Failed to initialize HuggingFace: {e}")
+        print(f"Failed to initialize HuggingFace: {e}")
 elif not HF_AVAILABLE:
-    print("⚠️  langchain-huggingface not installed - AI features disabled")
+    print("langchain-huggingface not installed - AI features disabled")
     print("   Run: pip install langchain-huggingface")
 else:
-    print("⚠️  HUGGINGFACE_API_KEY not found in .env - AI features disabled")
+    print("HUGGINGFACE_API_KEY not found in .env - AI features disabled")
 
 
 # ============= PYDANTIC MODELS =============
