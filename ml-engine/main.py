@@ -18,7 +18,7 @@ try:
     HF_AVAILABLE = True
 except ImportError:
     HF_AVAILABLE = False
-    print("⚠️  huggingface-hub not installed. Run: pip install huggingface-hub")
+    print(" huggingface-hub not installed. Run: pip install huggingface-hub")
 
 # Load environment variables
 load_dotenv()
@@ -64,18 +64,18 @@ llm_client = None
 if HF_AVAILABLE and HF_API_KEY:
     try:
         llm_client = InferenceClient(token=HF_API_KEY)
-        print("✅ HuggingFace AI initialized")
+        print("HuggingFace AI initialized")
     except Exception as e:
-        print(f"⚠️  Failed to initialize HuggingFace: {e}")
+        print(f"Failed to initialize HuggingFace: {e}")
 elif not HF_AVAILABLE:
-    print("⚠️  huggingface-hub not installed - AI features disabled")
-    print("   Run: pip install huggingface-hub")
+    print("huggingface-hub not installed - AI features disabled")
+    print("Run: pip install huggingface-hub")
 else:
-    print("⚠️  HUGGINGFACE_API_KEY not found in .env - AI features disabled")
+    print("HUGGINGFACE_API_KEY not found in .env - AI features disabled")
 if GOOGLE_API_KEY:
     genai.configure(api_key=GOOGLE_API_KEY)
     llm_model = genai.GenerativeModel('gemini-1.5-flash')
-    print("✅ Google Gemini AI initialized")
+    print(" Google Gemini AI initialized")
 else:
     llm_model = None
     print("  Google API key not found - AI features disabled")
