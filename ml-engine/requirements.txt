@@ -10,7 +10,8 @@ pymongo
 pypdf
 
 # AI & ML
-huggingface-hub>=0.20.0  # HuggingFace Inference API
+langchain>=0.1.0
+langchain-huggingface>=0.0.1
 
 # Utilities
 python-dotenv

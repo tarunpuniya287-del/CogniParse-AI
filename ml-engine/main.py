@@ -14,10 +14,11 @@ from pydantic import BaseModel
 
 # Optional: AI Integration
 try:
-    from huggingface_hub import InferenceClient
+    from langchain_huggingface import HuggingFaceEndpoint
     HF_AVAILABLE = True
 except ImportError:
     HF_AVAILABLE = False
+    print("⚠️  langchain-huggingface not installed. Run: pip install langchain-huggingface")
     print(" huggingface-hub not installed. Run: pip install huggingface-hub")
 
 # Load environment variables
@@ -63,22 +64,21 @@ llm_client = None
 
 if HF_AVAILABLE and HF_API_KEY:
     try:
-        llm_client = InferenceClient(token=HF_API_KEY)
-        print("HuggingFace AI initialized")
+        # Using google/flan-t5-xxl - reliable and free
+        llm_client = HuggingFaceEndpoint(
+            repo_id="google/flan-t5-xxl",
+            huggingfacehub_api_token=HF_API_KEY,
+            max_new_tokens=512,
+            temperature=0.7
+        )
+        print("✅ HuggingFace AI initialized (FLAN-T5-XXL)")
     except Exception as e:
-        print(f"Failed to initialize HuggingFace: {e}")
+        print(f"⚠️  Failed to initialize HuggingFace: {e}")
 elif not HF_AVAILABLE:
-    print("huggingface-hub not installed - AI features disabled")
-    print("Run: pip install huggingface-hub")
+    print("⚠️  langchain-huggingface not installed - AI features disabled")
+    print("   Run: pip install langchain-huggingface")
 else:
-    print("HUGGINGFACE_API_KEY not found in .env - AI features disabled")
-if GOOGLE_API_KEY:
-    genai.configure(api_key=GOOGLE_API_KEY)
-    llm_model = genai.GenerativeModel('gemini-1.5-flash')
-    print(" Google Gemini AI initialized")
-else:
-    llm_model = None
-    print("  Google API key not found - AI features disabled")
+    print("⚠️  HUGGINGFACE_API_KEY not found in .env - AI features disabled")
 
 
 # ============= PYDANTIC MODELS =============
@@ -273,29 +273,29 @@ async def summarize_document(document_id: str):
             raise HTTPException(status_code=400, detail="No text content found in document")
         
         # Generate summary using HuggingFace
-        prompt = f"""Analyze this document and provide a structured summary:
-
-Document Text:
-{extracted_text[:3000]}
-
-Please provide:
-1. Document Type (e.g., Resume, Invoice, Contract, Offer Letter, Report, etc.)
-2. Main Topic/Purpose (1-2 sentences)
-3. Key Points (3-5 bullet points of most important information)
-4. Important Dates (if any)
-5. Important Numbers/Amounts (if any)
-
-Format your response clearly with headers."""
+        prompt = f"""Summarize this document in a structured format:
         
-        # Using Mistral-7B model (free and good quality)
-        response = llm_client.text_generation(
-            prompt,
-            model="mistralai/Mistral-7B-Instruct-v0.2",
-            max_new_tokens=500,
-            temperature=0.7
-        )
+Document: {extracted_text[:2000]}
+
+Provide:
+1. Document Type
+2. Main Purpose
+3. Key Points
+
+Summary:"""
         
-        summary_text = response
+        try:
+            summary_text = llm_client.invoke(prompt)
+        except Exception as llm_error:
+            # If LLM fails, provide a basic summary
+            summary_text = f"""Document Type: Unknown
+Main Purpose: This document contains {len(extracted_text.split())} words across {document.get('page_count', 0)} pages.
+Key Points: 
+- File: {document.get('filename')}
+- Size: {document.get('file_size_mb')} MB
+- Uploaded: {document.get('upload_timestamp')}
+
+Note: AI summarization unavailable. Error: {str(llm_error)}"""
         
         # Store summary in database
         collection.update_one(
@@ -350,44 +350,38 @@ async def extract_entities(document_id: str):
             raise HTTPException(status_code=400, detail="No text content found in document")
         
         # Extract entities using HuggingFace
-        prompt = f"""Extract entities from this document. Return ONLY a JSON object:
+        prompt = f"""Extract key information from this document:
 
-Document: {extracted_text[:3000]}
+Document: {extracted_text[:2000]}
 
-Extract and return JSON:
-{{
-    "names": ["list of person names"],
-    "dates": ["list of dates"],
-    "amounts": ["monetary amounts"],
-    "locations": ["places/addresses"],
-    "organizations": ["company names"]
-}}
+List:
+- Person names
+- Dates  
+- Monetary amounts
+- Locations
+- Organizations
 
-JSON:"""
-        
-        response = llm_client.text_generation(
-            prompt,
-            model="mistralai/Mistral-7B-Instruct-v0.2",
-            max_new_tokens=300,
-            temperature=0.3
-        )
-        
-        # Try to parse JSON from response
-        entities_text = response.strip()
-        # Remove any markdown code blocks
-        entities_text = entities_text.replace('```json', '').replace('```', '').strip()
+Entities:"""
         
         try:
-            entities = json.loads(entities_text)
-        except json.JSONDecodeError:
-            # If JSON parsing fails, create default structure
+            response = llm_client.invoke(prompt)
+            # Simple parsing instead of JSON (FLAN-T5 better at this)
             entities = {
                 "names": [],
                 "dates": [],
                 "amounts": [],
                 "locations": [],
                 "organizations": [],
-                "raw_response": entities_text
+                "raw_extraction": response.strip()
+            }
+        except Exception as llm_error:
+            entities = {
+                "names": [],
+                "dates": [],
+                "amounts": [],
+                "locations": [],
+                "organizations": [],
+                "error": f"AI extraction unavailable: {str(llm_error)}"
             }
         
         # Store entities in database
@@ -438,23 +432,18 @@ async def ask_question(document_id: str, request: QuestionRequest):
             raise HTTPException(status_code=400, detail="No text content found in document")
         
         # Answer question using HuggingFace
-        prompt = f"""Based on the document, answer the question accurately.
-If not in document, say "Information not found."
+        prompt = f"""Based on this document, answer the question.
 
-Document: {extracted_text[:3000]}
+Document: {extracted_text[:2000]}
 
 Question: {request.question}
 
 Answer:"""
         
-        response = llm_client.text_generation(
-            prompt,
-            model="mistralai/Mistral-7B-Instruct-v0.2",
-            max_new_tokens=200,
-            temperature=0.5
-        )
-        
-        answer = response.strip()
+        try:
+            answer = llm_client.invoke(prompt).strip()
+        except Exception as llm_error:
+            answer = f"Unable to process question. Error: {str(llm_error)}"
         
         return {
             "document_id": document_id,
